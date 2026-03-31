@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WORLD RUN — 世界一周ランニングトラッカー</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+  <!-- PWA / ホーム画面対応 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WORLD RUN">
+  <link rel="apple-touch-icon" href="アプリのロゴ.png">
+  <meta name="theme-color" content="#0a0f0d">
+  <style>
+    :root {
+      --bg: #0a0f0d;
+      --surface: #111a15;
+      --surface2: #162118;
+      --accent: #1D9E75;
+      --accent-dim: rgba(29,158,117,0.12);
+      --accent-bright: #22c48e;
+      --text: #e2ebe6;
+      --text-muted: #6b8f78;
+      --border: #1e3028;
+      --tab-h: 60px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Noto Sans JP', sans-serif;
+      min-height: 100vh;
+      padding-bottom: var(--tab-h);
+    }
+
+    /* ── Banner ── */
+    #banner {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 300;
+      background: linear-gradient(135deg, #0d2a1e, #0f3022);
+      border-bottom: 2px solid var(--accent);
+      padding: 0.9rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem;
+      transform: translateY(-110%);
+      transition: transform 0.4s cubic-bezier(.22,1,.36,1);
+    }
+    #banner.show { transform: translateY(0); }
+    .banner-icon { font-size: 2rem; flex-shrink: 0; }
+    .banner-text h3 {
+      font-family: 'Bebas Neue', cursive;
+      font-size: 1.4rem; letter-spacing: 0.05em; color: var(--accent);
+    }
+    .banner-text p { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.1rem; }
+    .banner-close {
+      margin-left: auto; background: none; border: none;
+      color: var(--text-muted); font-size: 1.1rem; cursor: pointer;
+      padding: 0.25rem 0.5rem; border-radius: 4px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 2rem 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .header-bg-logo {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      height: 180%; width: auto;
+      object-fit: contain; opacity: 0.18;
+      pointer-events: none; user-select: none;
+    }
+    .header-text { position: relative; z-index: 1; }
+    .logo {
+      font-family: 'Bebas Neue', cursive;
+      font-size: clamp(2.8rem, 9vw, 5rem);
+      letter-spacing: 0.12em; color: var(--accent); line-height: 1;
+      text-shadow:
+        -1px -1px 0 rgba(255,255,255,0.18),
+         1px -1px 0 rgba(255,255,255,0.18),
+        -1px  1px 0 rgba(255,255,255,0.18),
+         1px  1px 0 rgba(255,255,255,0.18),
+         0    0   8px rgba(255,255,255,0.08);
+    }
+    .tagline {
+      font-size: 0.72rem; color: var(--text-muted);
+      margin-top: 0.3rem; letter-spacing: 0.04em;
+    }
+
+    /* ── Tab panels ── */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Bottom Tab Bar ── */
+    .tab-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+      height: var(--tab-h);
+      background: #0d1a14;
+      border-top: 1px solid var(--border);
+      display: flex;
+    }
+    .tab-btn {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 0.2rem; background: none; border: none;
+      cursor: pointer; color: var(--text-muted);
+      font-family: 'Noto Sans JP', sans-serif;
+      transition: color 0.2s;
+    }
+    .tab-btn.active { color: var(--accent); }
+    .tab-icon { font-size: 1.3rem; }
+    .tab-label { font-size: 0.6rem; letter-spacing: 0.05em; }
+
+    /* ── Layout ── */
+    .container { max-width: 920px; margin: 0 auto; padding: 0 1rem; }
+    .section { margin-top: 1.25rem; }
+    .section-title {
+      font-size: 0.65rem; letter-spacing: 0.18em;
+      color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.6rem;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 1.25rem;
+    }
+
+    /* ── Image Map ── */
+    .map-image-wrap {
+      position: relative;
+      width: 100%;
+      line-height: 0;
+    }
+    .map-image-wrap img {
+      width: 100%; height: auto; display: block;
+    }
+    /* Current position dot */
+    #map-dot {
+      position: absolute;
+      width: 12px; height: 12px;
+      background: #FF6B35;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px #FF6B35, 0 0 3px #fff;
+      pointer-events: none;
+    }
+    #map-dot::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 12px; height: 12px;
+      border: 2px solid rgba(255,107,53,0.7);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      animation: dot-pulse 2s ease-out infinite;
+    }
+    @keyframes dot-pulse {
+      0%   { width: 12px; height: 12px; opacity: 0.9; }
+      100% { width: 40px; height: 40px; opacity: 0; }
+    }
+
+    /* ── Stats ── */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 0.6rem;
+    }
+    @media (max-width: 360px) { .stats-grid { grid-template-columns: 1fr; } }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.85rem 0.5rem; text-align: center;
+    }
+    .stat-label {
+      font-size: 0.6rem; color: var(--text-muted);
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .stat-value {
+      font-family: 'Bebas Neue', cursive;
+      font-size: 1.8rem; color: var(--text); line-height: 1.1; margin-top: 0.15rem;
+    }
+    .stat-unit { font-size: 0.8rem; color: var(--text-muted); font-family: 'Noto Sans JP', sans-serif; }
+
+    /* ── Progress ── */
+    .progress-header {
+      display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;
+    }
+    .progress-label { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.15em; text-transform: uppercase; }
+    .progress-pct { font-family: 'Bebas Neue', cursive; font-size: 1.5rem; color: var(--accent); }
+    .progress-track { height: 10px; background: var(--surface2); border-radius: 5px; position: relative; overflow: visible; }
+    .progress-fill {
+      height: 100%; border-radius: 5px;
+      background: linear-gradient(90deg, #0c4a30, var(--accent));
+      transition: width 0.6s ease; position: relative; min-width: 0;
+    }
+    .progress-knob {
+      position: absolute; right: -7px; top: 50%; transform: translateY(-50%);
+      width: 14px; height: 14px; background: var(--accent); border-radius: 50%;
+      border: 2px solid var(--bg); box-shadow: 0 0 8px var(--accent);
+    }
+    .progress-location { margin-top: 0.5rem; font-size: 0.76rem; color: var(--accent); }
+
+    /* ── Checkpoint List ── */
+    .cp-list { display: flex; flex-direction: column; }
+    .cp-item {
+      display: flex; align-items: center; gap: 0.9rem;
+      padding: 0.7rem 1rem; border-bottom: 1px solid var(--border);
+    }
+    .cp-item:last-child { border-bottom: none; }
+    .cp-item.reached  { opacity: 1; }
+    .cp-item.cp-next  { background: var(--accent-dim); }
+    .cp-item.pending  { opacity: 0.48; }
+    .cp-num {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; font-weight: 700; flex-shrink: 0;
+    }
+    .reached .cp-num { background: var(--accent); color: #fff; }
+    .cp-next .cp-num { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+    .pending .cp-num { background: var(--surface2); color: var(--text-muted); }
+    .cp-info { flex: 1; min-width: 0; }
+    .cp-name { font-size: 0.86rem; font-weight: 700; }
+    .cp-km   { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.05rem; }
+    .cp-status { font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+    .reached .cp-status { color: var(--accent); }
+    .cp-next .cp-status { color: var(--accent); }
+    .pending .cp-status { color: var(--text-muted); }
+
+    /* ── Settings (Strava Panel) ── */
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 560px) { .input-row { grid-template-columns: 1fr; } }
+    .input-group { display: flex; flex-direction: column; gap: 0.3rem; }
+    .input-group label { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; }
+    .input-group input {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 4px; padding: 0.5rem 0.75rem;
+      color: var(--text); font-family: 'Noto Sans JP', sans-serif;
+      font-size: 0.85rem; outline: none; transition: border-color 0.2s;
+    }
+    .input-group input:focus { border-color: var(--accent); }
+    .saved-badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      background: var(--accent-dim); border: 1px solid var(--accent);
+      border-radius: 4px; padding: 0.45rem 0.75rem;
+      font-size: 0.8rem; color: var(--accent);
+    }
+    .btn-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .btn {
+      padding: 0.55rem 1.2rem; border-radius: 4px; border: none;
+      font-family: 'Noto Sans JP', sans-serif; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-bright); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .status-line { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.5rem; min-height: 1.1rem; }
+    .status-line.err { color: #e05555; }
+    .status-line.ok  { color: var(--accent); }
+
+    /* ── Mode Selector ── */
+    .modes { display: grid; grid-template-columns: repeat(4,1fr); gap: 0.5rem; }
+    @media (max-width: 500px) { .modes { grid-template-columns: repeat(2,1fr); } }
+    .mode-btn {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 0.7rem 0.5rem;
+      text-align: center; cursor: pointer; transition: all 0.2s; user-select: none;
+    }
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active { background: var(--accent-dim); border-color: var(--accent); }
+    .mode-mult { font-family: 'Bebas Neue', cursive; font-size: 1.7rem; color: var(--accent); line-height: 1; }
+    .mode-name { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.15rem; }
+  </style>
+</head>
+<body>
+
+<!-- Achievement Banner -->
+<div id="banner">
+  <div class="banner-icon" id="b-icon">🎉</div>
+  <div class="banner-text">
+    <h3 id="b-title">チェックポイント到達！</h3>
+    <p  id="b-msg"></p>
+  </div>
+  <button class="banner-close" onclick="closeBanner()">✕</button>
+</div>
+
+<!-- Header -->
+<header>
+  <img src="アプリのロゴ_transparent.png" alt="" class="header-bg-logo">
+  <div class="header-text">
+    <div class="logo">WORLD RUN</div>
+    <div class="tagline">世界一周ランニングトラッカー — 40,075 km への挑戦</div>
+  </div>
+</header>
+
+<!-- ══ HOME TAB ══ -->
+<div id="tab-home" class="tab-panel active">
+
+  <!-- Map (full width, no container) -->
+  <div class="map-image-wrap" id="map-wrap">
+    <img src="「WORLDRUN用世界地図」_fixed.png" alt="World Map" id="map-img">
+    <div id="map-dot"></div>
+  </div>
+
+  <div class="container">
+
+    <!-- Stats -->
+    <div class="section">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">実走行距離</div>
+          <div class="stat-value" id="s-actual">0<span class="stat-unit"> km</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">換算距離</div>
+          <div class="stat-value" id="s-conv">0<span class="stat-unit"> km</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">残り距離</div>
+          <div class="stat-value" id="s-rem">40,075<span class="stat-unit"> km</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="section">
+      <div class="progress-header">
+        <span class="progress-label">世界一周 進捗</span>
+        <span class="progress-pct" id="progress-pct">0.0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width:0%">
+          <div class="progress-knob"></div>
+        </div>
+      </div>
+      <div class="progress-location" id="progress-loc">📍 東京（スタート）</div>
+    </div>
+
+    <!-- Checkpoint List -->
+    <div class="section" style="margin-bottom:1rem">
+      <div class="section-title">チェックポイント</div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="cp-list" id="cp-list"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ SETTINGS TAB ══ -->
+<div id="tab-settings" class="tab-panel">
+  <div class="container">
+
+    <!-- Strava Settings -->
+    <div class="section">
+      <div class="section-title">Strava API 設定</div>
+      <div class="card">
+        <div id="panel-saved" style="display:none">
+          <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap">
+            <span class="saved-badge">✓ 保存済み</span>
+            <span style="font-size:0.78rem;color:var(--text-muted)">認証情報が保存されています</span>
+            <button class="btn btn-ghost" onclick="resetCreds()" style="margin-left:auto">再入力</button>
+          </div>
+        </div>
+        <div id="panel-input">
+          <div class="input-row">
+            <div class="input-group">
+              <label>Client ID</label>
+              <input type="text" id="inp-id" placeholder="例: 12345" autocomplete="off">
+            </div>
+            <div class="input-group">
+              <label>Client Secret</label>
+              <input type="password" id="inp-secret" placeholder="••••••••••••••" autocomplete="off">
+            </div>
+          </div>
+          <div class="input-group" style="margin-top:0.75rem">
+            <label>Refresh Token</label>
+            <input type="password" id="inp-token" placeholder="••••••••••••••••••••••••••••••••••••••••" autocomplete="off">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="fetch-btn" onclick="fetchStrava()">
+            Strava から距離を取得
+          </button>
+        </div>
+        <div class="status-line" id="status-line"></div>
+      </div>
+    </div>
+
+    <!-- Mode Selector -->
+    <div class="section">
+      <div class="section-title">倍率モード</div>
+      <div class="modes">
+        <div class="mode-btn" data-mult="1"  onclick="setMode(1)">
+          <div class="mode-mult">×1</div>
+          <div class="mode-name">ガチ勢</div>
+        </div>
+        <div class="mode-btn" data-mult="2"  onclick="setMode(2)">
+          <div class="mode-mult">×2</div>
+          <div class="mode-name">そこそこ</div>
+        </div>
+        <div class="mode-btn" data-mult="5"  onclick="setMode(5)">
+          <div class="mode-mult">×5</div>
+          <div class="mode-name">週1ランナー</div>
+        </div>
+        <div class="mode-btn active" data-mult="10" onclick="setMode(10)">
+          <div class="mode-mult">×10</div>
+          <div class="mode-name">初心者</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ Bottom Tab Bar ══ -->
+<nav class="tab-bar">
+  <button class="tab-btn active" id="tab-btn-home" onclick="switchTab('home')">
+    <span class="tab-icon">🗺️</span>
+    <span class="tab-label">ホーム</span>
+  </button>
+  <button class="tab-btn" id="tab-btn-settings" onclick="switchTab('settings')">
+    <span class="tab-icon">⚙️</span>
+    <span class="tab-label">設定</span>
+  </button>
+</nav>
+
+<script>
+// ─────────────────────────────────
+// Constants
+// ─────────────────────────────────
+const TOTAL_KM   = 40075;
+const STORAGE_KEY = 'worldrun_creds';
+// 画像サイズ (1376x768) から求めた都市のピクセル座標
+const IMG_W = 1376, IMG_H = 768;
+const CPS = [
+  { id:1,  name:'東京（スタート）',    km:0,     px:1164, py:324, emoji:'🏁' },
+  { id:2,  name:'ソウル（韓国）',      km:550,   px:1103, py:335, emoji:'🇰🇷' },
+  { id:3,  name:'上海（中国）',        km:1800,  px:1084, py:350, emoji:'🇨🇳' },
+  { id:4,  name:'バンコク（タイ）',    km:4500,  px:1019, py:412, emoji:'🇹🇭' },
+  { id:5,  name:'デリー（インド）',    km:7500,  px: 941, py:359, emoji:'🇮🇳' },
+  { id:6,  name:'ドバイ（UAE）',       km:10000, px: 861, py:367, emoji:'🇦🇪' },
+  { id:7,  name:'ナイロビ（ケニア）',  km:12500, px: 791, py:467, emoji:'🇰🇪' },
+  { id:8,  name:'カイロ（エジプト）',  km:14500, px: 767, py:355, emoji:'🇪🇬' },
+  { id:9,  name:'ローマ（イタリア）',  km:17000, px: 703, py:297, emoji:'🇮🇹' },
+  { id:10, name:'パリ（フランス）',    km:18500, px: 677, py:275, emoji:'🇫🇷' },
+  { id:11, name:'ロンドン（英国）',    km:19500, px: 660, py:261, emoji:'🇬🇧' },
+  { id:12, name:'ニューヨーク（米国）',km:26000, px: 397, py:307, emoji:'🗽' },
+  { id:13, name:'シカゴ（米国）',      km:28000, px: 347, py:304, emoji:'🏙️' },
+  { id:14, name:'メキシコシティ',      km:31000, px: 313, py:396, emoji:'🇲🇽' },
+  { id:15, name:'リオ（ブラジル）',    km:33000, px: 493, py:547, emoji:'🇧🇷' },
+  { id:16, name:'シドニー（豪州）',    km:36500, px:1197, py:590, emoji:'🦘' },
+  { id:17, name:'東京（ゴール）',      km:40075, px:1164, py:324, emoji:'🏆' },
+];
+
+// ─────────────────────────────────
+// State
+// ─────────────────────────────────
+const S = {
+  clientId:'', clientSecret:'', refreshToken:'',
+  accessToken:'', actualKm:0, multiplier:10, hasCreds:false,
+};
+
+// ─────────────────────────────────
+// Tab
+// ─────────────────────────────────
+function switchTab(name) {
+  ['home','settings'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+    document.getElementById(`tab-btn-${t}`).classList.toggle('active', t === name);
+  });
+}
+
+// ─────────────────────────────────
+// Init
+// ─────────────────────────────────
+function init() {
+  loadCreds();
+  render();
+  if (S.hasCreds) fetchStrava();
+}
+
+// ─────────────────────────────────
+// Credentials
+// ─────────────────────────────────
+function loadCreds() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const c = JSON.parse(raw);
+    S.clientId = c.clientId || '';
+    S.clientSecret = c.clientSecret || '';
+    S.refreshToken = c.refreshToken || '';
+    S.hasCreds = true;
+    showPanel('saved');
+  } catch(e) {}
+}
+
+function saveCreds() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    clientId: S.clientId, clientSecret: S.clientSecret, refreshToken: S.refreshToken,
+  }));
+  S.hasCreds = true;
+  showPanel('saved');
+}
+
+function resetCreds() {
+  localStorage.removeItem(STORAGE_KEY);
+  Object.assign(S, { clientId:'', clientSecret:'', refreshToken:'', accessToken:'', hasCreds:false });
+  ['inp-id','inp-secret','inp-token'].forEach(id => { document.getElementById(id).value = ''; });
+  showPanel('input');
+  setStatus('', '');
+}
+
+function showPanel(which) {
+  document.getElementById('panel-saved').style.display = which === 'saved' ? '' : 'none';
+  document.getElementById('panel-input').style.display = which === 'input' ? '' : 'none';
+}
+
+// ─────────────────────────────────
+// Strava API
+// ─────────────────────────────────
+async function fetchStrava() {
+  const btn = document.getElementById('fetch-btn');
+  btn.disabled = true;
+  btn.textContent = '取得中…';
+  try {
+    if (!S.hasCreds) {
+      S.clientId     = document.getElementById('inp-id').value.trim();
+      S.clientSecret = document.getElementById('inp-secret').value.trim();
+      S.refreshToken = document.getElementById('inp-token').value.trim();
+      if (!S.clientId || !S.clientSecret || !S.refreshToken)
+        return setStatus('認証情報をすべて入力してください', 'err');
+    }
+    setStatus('アクセストークンを取得中…', '');
+    const tokenRes = await fetch('https://www.strava.com/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: S.clientId, client_secret: S.clientSecret,
+        refresh_token: S.refreshToken, grant_type: 'refresh_token',
+      }),
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token)
+      return setStatus('認証失敗。認証情報を確認してください。', 'err');
+    S.accessToken = tokenData.access_token;
+
+    setStatus('アスリート情報を取得中…', '');
+    const athRes = await fetch('https://www.strava.com/api/v3/athlete', {
+      headers: { Authorization: `Bearer ${S.accessToken}` },
+    });
+    const athlete = await athRes.json();
+    if (!athlete.id) return setStatus('アスリート情報の取得に失敗しました。', 'err');
+
+    setStatus('走行距離を取得中…', '');
+    const statsRes = await fetch(`https://www.strava.com/api/v3/athletes/${athlete.id}/stats`, {
+      headers: { Authorization: `Bearer ${S.accessToken}` },
+    });
+    const stats = await statsRes.json();
+    const distM = stats?.all_run_totals?.distance;
+    if (distM == null) return setStatus('走行距離の取得に失敗しました。', 'err');
+
+    S.actualKm = distM / 1000;
+    if (!S.hasCreds) saveCreds();
+    setStatus(`✓ 取得完了 — 累計 ${fmt(S.actualKm)} km`, 'ok');
+    render();
+    checkBanner();
+  } catch(e) {
+    setStatus(`エラー: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Strava から距離を取得';
+  }
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('status-line');
+  el.textContent = msg;
+  el.className = 'status-line' + (cls ? ' ' + cls : '');
+}
+
+// ─────────────────────────────────
+// Mode
+// ─────────────────────────────────
+function setMode(m) {
+  S.multiplier = m;
+  document.querySelectorAll('.mode-btn').forEach(el => {
+    el.classList.toggle('active', +el.dataset.mult === m);
+  });
+  render();
+  checkBanner();
+}
+
+// ─────────────────────────────────
+// Helpers
+// ─────────────────────────────────
+function converted() { return Math.min(S.actualKm * S.multiplier, TOTAL_KM); }
+
+function fmt(km) {
+  if (km >= 1000) return km.toLocaleString('ja-JP', { maximumFractionDigits: 0 });
+  return km.toFixed(1);
+}
+
+function getCurrentCp(conv) {
+  let cur = CPS[0];
+  for (const cp of CPS) { if (conv >= cp.km) cur = cp; else break; }
+  return cur;
+}
+
+function getNextCp(conv) {
+  return CPS.find(cp => conv < cp.km) || null;
+}
+
+// 画像上の補間ピクセル座標を返す
+function getImgPos(conv) {
+  if (conv <= 0) return { px: CPS[0].px, py: CPS[0].py };
+  if (conv >= TOTAL_KM) return { px: CPS[CPS.length-1].px, py: CPS[CPS.length-1].py };
+  for (let i = 0; i < CPS.length - 1; i++) {
+    const a = CPS[i], b = CPS[i+1];
+    if (conv >= a.km && conv < b.km) {
+      const t = (conv - a.km) / (b.km - a.km);
+      return { px: a.px + (b.px - a.px) * t, py: a.py + (b.py - a.py) * t };
+    }
+  }
+  return { px: CPS[CPS.length-1].px, py: CPS[CPS.length-1].py };
+}
+
+// ─────────────────────────────────
+// Render
+// ─────────────────────────────────
+function render() {
+  const conv = converted();
+  const rem  = Math.max(TOTAL_KM - conv, 0);
+  const pct  = Math.min(conv / TOTAL_KM * 100, 100);
+
+  document.getElementById('s-actual').innerHTML = `${fmt(S.actualKm)}<span class="stat-unit"> km</span>`;
+  document.getElementById('s-conv').innerHTML   = `${fmt(conv)}<span class="stat-unit"> km</span>`;
+  document.getElementById('s-rem').innerHTML    = `${fmt(rem)}<span class="stat-unit"> km</span>`;
+
+  document.getElementById('progress-fill').style.width = `${pct}%`;
+  document.getElementById('progress-pct').textContent  = `${pct.toFixed(1)}%`;
+
+  const cur  = getCurrentCp(conv);
+  const next = getNextCp(conv);
+  let locTxt = '';
+  if (conv >= TOTAL_KM) {
+    locTxt = '🏆 ゴール達成！世界一周完走おめでとう！';
+  } else if (next) {
+    locTxt = `📍 ${cur.name} 通過 → 次: ${next.name} まで ${fmt(next.km - conv)} km`;
+  } else {
+    locTxt = `📍 ${cur.name}`;
+  }
+  document.getElementById('progress-loc').textContent = locTxt;
+
+  updateMapDot(conv);
+  renderCpList(conv);
+}
+
+// ─────────────────────────────────
+// Map dot (image overlay)
+// ─────────────────────────────────
+function updateMapDot(conv) {
+  const pos = getImgPos(conv);
+  const dot = document.getElementById('map-dot');
+  // パーセント座標で配置（画像サイズに応じて自動スケール）
+  dot.style.left = `${(pos.px / IMG_W * 100).toFixed(3)}%`;
+  dot.style.top  = `${(pos.py / IMG_H * 100).toFixed(3)}%`;
+}
+
+// ─────────────────────────────────
+// Checkpoint List
+// ─────────────────────────────────
+function renderCpList(conv) {
+  const el = document.getElementById('cp-list');
+  el.innerHTML = CPS.map((cp, i) => {
+    const reached = conv >= cp.km;
+    const isNext  = !reached && (i === 0 || conv >= CPS[i-1].km);
+    const cls     = reached ? 'reached' : isNext ? 'cp-next' : 'pending';
+    let statusTxt;
+    if (reached) {
+      statusTxt = i === 0 ? 'スタート地点' : i === CPS.length-1 ? '🏆 ゴール達成！' : '✓ 到達済み';
+    } else if (isNext) {
+      statusTxt = `NEXT — あと ${fmt(cp.km - conv)} km`;
+    } else {
+      statusTxt = `あと ${fmt(cp.km - conv)} km`;
+    }
+    return `
+      <div class="cp-item ${cls}">
+        <div class="cp-num">${cp.id}</div>
+        <div class="cp-info">
+          <div class="cp-name">${cp.emoji} ${cp.name}</div>
+          <div class="cp-km">${cp.km.toLocaleString('ja-JP')} km地点</div>
+        </div>
+        <div class="cp-status">${statusTxt}</div>
+      </div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────
+// Achievement Banner
+// ─────────────────────────────────
+function checkBanner() {
+  const conv = converted();
+  let target = null;
+  for (let i = CPS.length - 1; i >= 1; i--) {
+    const cp = CPS[i];
+    if (conv >= cp.km && conv - cp.km <= 300) { target = cp; break; }
+  }
+  if (target) showBanner(target);
+}
+
+function showBanner(cp) {
+  document.getElementById('b-icon').textContent  = cp.emoji;
+  document.getElementById('b-title').textContent = `${cp.name} に到達！`;
+  document.getElementById('b-msg').textContent   =
+    cp.id === CPS.length
+      ? '🎊 世界一周達成！おめでとうございます！'
+      : `通算 ${cp.km.toLocaleString('ja-JP')} km — チェックポイント通過！`;
+  document.getElementById('banner').classList.add('show');
+}
+
+function closeBanner() {
+  document.getElementById('banner').classList.remove('show');
+}
+
+// ─────────────────────────────────
+// Start
+// ─────────────────────────────────
+init();
+</script>
+</body>
+</html>
